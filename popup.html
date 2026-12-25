@@ -30,13 +30,13 @@
       <h2 class="card-title">Translate</h2>
       <div class="row g-2">
         <div class="col-6">
-          <label class="form-label">Lyrics in</label>
+          <label class="form-label" id="from-lang-label">Lyrics in</label>
           <div id="from-lang-dropdown" class="custom-select">
-            <button type="button" class="custom-select-trigger" aria-haspopup="listbox" aria-expanded="false">
-              <span class="custom-select-value">Spanish</span>
+            <button type="button" class="custom-select-trigger" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="from-lang-label from-lang-value">
+              <span id="from-lang-value" class="custom-select-value">Spanish</span>
               <span class="custom-select-arrow">▼</span>
             </button>
-            <div class="custom-select-menu" role="listbox" hidden>
+            <div class="custom-select-menu" role="listbox" tabindex="-1" aria-labelledby="from-lang-label" hidden>
               <div class="custom-select-group"><button type="button" data-value="auto">Auto-detect</button></div>
               <div class="custom-select-group">
                 <div class="custom-select-group-label">European</div>
@@ -70,13 +70,13 @@
           </div>
         </div>
         <div class="col-6">
-          <label class="form-label">Translate to</label>
+          <label class="form-label" id="to-lang-label">Translate to</label>
           <div id="to-lang-dropdown" class="custom-select">
-            <button type="button" class="custom-select-trigger" aria-haspopup="listbox" aria-expanded="false">
-              <span class="custom-select-value">English</span>
+            <button type="button" class="custom-select-trigger" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="to-lang-label to-lang-value">
+              <span id="to-lang-value" class="custom-select-value">English</span>
               <span class="custom-select-arrow">▼</span>
             </button>
-            <div class="custom-select-menu" role="listbox" hidden>
+            <div class="custom-select-menu" role="listbox" tabindex="-1" aria-labelledby="to-lang-label" hidden>
               <button type="button" data-value="en">English</button>
               <div class="custom-select-group">
                 <div class="custom-select-group-label">European</div>

@@ -32,32 +32,76 @@ function initCustomSelect(containerId, storageKey) {
     saveSetting(storageKey, val);
   }
 
-  trigger.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const isOpen = !menu.hidden;
-    document.querySelectorAll('.custom-select-menu').forEach((m) => { m.hidden = true; });
-    menu.hidden = isOpen;
-    trigger.setAttribute('aria-expanded', !isOpen);
+  const options = [...menu.querySelectorAll('button[data-value]')];
+  options.forEach((btn) => {
+    btn.setAttribute('role', 'option');
+    btn.tabIndex = -1;
   });
-
-  menu.querySelectorAll('button[data-value]').forEach((btn) => {
-    btn.addEventListener('mousedown', (e) => {
-      e.preventDefault();
-      const val = btn.dataset.value;
-      setValue(val, btn.textContent.trim());
-      menu.hidden = true;
-      trigger.setAttribute('aria-expanded', 'false');
-    });
-  });
-
-  document.addEventListener('click', (e) => {
-    if (!container.contains(e.target)) {
-      menu.hidden = true;
-      trigger.setAttribute('aria-expanded', 'false');
+  menu.querySelectorAll('.custom-select-group').forEach((group) => {
+    const label = group.querySelector('.custom-select-group-label');
+    group.setAttribute('role', 'group');
+    if (label) {
+      group.setAttribute('aria-label', label.textContent);
+      label.setAttribute('aria-hidden', 'true');
     }
   });
 
-  return setValue;
+  function open() {
+    const selected = options.find((btn) => btn.dataset.value === trigger.dataset.value) || options[0];
+    options.forEach((btn) => btn.setAttribute('aria-selected', btn === selected));
+    menu.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    selected.focus();
+  }
+
+  function close() {
+    menu.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+  }
+
+  trigger.addEventListener('click', () => {
+    if (menu.hidden) open();
+    else close();
+  });
+
+  trigger.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      open();
+    }
+  });
+
+  options.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setValue(btn.dataset.value, btn.textContent.trim());
+      close();
+      trigger.focus();
+    });
+  });
+
+  container.addEventListener('keydown', (e) => {
+    if (menu.hidden) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+      trigger.focus();
+      return;
+    }
+    if (e.key === 'Tab') {
+      close();
+      trigger.focus();
+      return;
+    }
+    const i = options.indexOf(document.activeElement);
+    const next = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: options.length - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    options[Math.max(0, Math.min(next, options.length - 1))].focus();
+  });
+
+  container.addEventListener('focusout', (e) => {
+    if (!container.contains(e.relatedTarget)) close();
+  });
 }
 
 function loadSettings() {
