@@ -199,9 +199,7 @@ function escapeCsvField(s) {
 
 function exportVocabQuizletCsv(vocab) {
   const header = 'term,definition\n';
-  if (vocab.length === 0) return header;
-  const normalized = normalizeVocab(vocab);
-  const rows = normalized
+  const rows = vocab
     .sort((a, b) => a.word.localeCompare(b.word))
     .map((item) => `${escapeCsvField(item.word)},${escapeCsvField(item.translation || '')}`)
     .join('\n');
