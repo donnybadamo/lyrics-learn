@@ -19,7 +19,8 @@ A Chrome extension that helps you learn languages through music. Works with **Sp
 **3. Use it**
 - Go to [Spotify](https://open.spotify.com) and play a song
 - Click the **microphone icon** (lyrics view) next to the play button
-- Translations appear below each line — click any word to save it
+- Translations appear below each line — click any word for its definition and to save it
+- To change languages, right-click the extension icon → **Options**
 
 That's it. Click the extension icon in your toolbar to see saved words and export to Quizlet.
 
@@ -35,22 +36,6 @@ That's it. Click the extension icon in your toolbar to see saved words and expor
 - **Export to Quizlet** – Export saved vocab as CSV for Quizlet import
 - **Free translation** – Uses MyMemory API with Google Translate fallback (no API key needed)
 
-## Installation
-
-1. Open Chrome and go to `chrome://extensions`
-2. Enable **Developer mode** (toggle in top-right)
-3. Click **Load unpacked**
-4. Select the project folder
-
-## How to Use
-
-1. **Settings** – Right-click extension icon → Options to set languages
-2. Go to [open.spotify.com](https://open.spotify.com) and play a song
-3. Click the **microphone/lyrics icon** to open the lyrics view
-4. Translations appear below each line in real time
-5. **Click any word** for translation + definition, and to save it to your vocab
-6. Click the extension icon to view saved vocabulary and **Export CSV** for Quizlet
-
 ## Export to Quizlet
 
 1. Save words from Spotify lyrics (click words to add them – translation is saved automatically)
@@ -60,7 +45,6 @@ That's it. Click the extension icon in your toolbar to see saved words and expor
 
 ## Requirements
 
-- Spotify **Premium** (lyrics are limited for free accounts)
 - Chrome or Chromium-based browser
 
 ## Notes
@@ -83,7 +67,12 @@ npm test
 ├── content.js       # Main logic (Spotify lyrics injection)
 ├── content.css      # Styles for translations & popup
 ├── popup.html       # Extension popup
+├── popup.css        # Popup styles
 ├── popup.js         # Popup logic
+├── options.html     # Settings page
+├── options.css      # Settings page styles
+├── options.js       # Settings page logic
+├── theme.css        # Colors shared by popup and settings
 ├── images/          # Extension icons (microphone)
 ├── tests/           # Jest test suite
 └── README.md
