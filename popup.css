@@ -196,14 +196,6 @@ header h1 {
   gap: 12px;
 }
 
-.btn-export {
-  color: var(--accent);
-}
-
-.btn-export:hover {
-  color: #1ed760;
-}
-
 .card-header .card-title {
   margin: 0;
 }
@@ -380,6 +372,14 @@ header h1 {
 }
 
 .btn-text:hover { color: var(--text); }
+
+.btn-text.btn-export {
+  color: var(--accent);
+}
+
+.btn-text.btn-export:hover {
+  color: #1ed760;
+}
 
 .footer {
   margin-top: 16px;

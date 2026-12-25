@@ -72,7 +72,7 @@ body {
   gap: 24px;
 }
 
-.card-header-row h2 {
+.card .card-header-row h2 {
   margin: 0 0 4px;
 }
 
