@@ -7,30 +7,6 @@
 (function () {
   'use strict';
 
-  function isContextValid() {
-    try {
-      return !!chrome?.runtime?.id;
-    } catch {
-      return false;
-    }
-  }
-
-  function safeChromeStorageGet(keys, cb) {
-    if (!isContextValid()) return cb({});
-    try {
-      chrome.storage.local.get(keys, cb);
-    } catch (e) {
-      cb({});
-    }
-  }
-
-  function safeChromeStorageSet(items, cb) {
-    if (!isContextValid()) return;
-    try {
-      chrome.storage.local.set(items, cb || (() => {}));
-    } catch (_) {}
-  }
-
   const TRANSLATION_CACHE_KEY = 'lls_translation_cache';
   const VOCAB_KEY = 'lls_saved_vocab';
   const FROM_LANG_KEY = 'lls_from_lang';
@@ -43,15 +19,6 @@
   let fromLang = 'es';
   let toLang = 'en';
   let enabled = true;
-
-  const LYRICS_SELECTORS = [
-    '[data-testid="fullscreen-lyric"]',
-    '[data-testid="lyrics"]',
-    '[class*="lyrics"]',
-    '[class*="Lyrics"]',
-    '[class*="lyric"]',
-    'div[role="list"]', // Lyrics often in a list
-  ];
 
   let translationCache = {};
   let savedVocab = [];
@@ -412,8 +379,7 @@
           if (node.closest('[data-testid="now-playing-bar"]')) return NodeFilter.FILTER_SKIP;
           return NodeFilter.FILTER_ACCEPT;
         },
-      },
-      false
+      }
     );
 
       const lines = [];
@@ -498,8 +464,6 @@
   let lyricsRecheckInterval = null;
 
   function init() {
-    if (window.location.hostname !== 'open.spotify.com') return;
-
     observer.observe(document.body, { childList: true, subtree: true });
     scheduleEnhance();
     scheduleEnhance(1200);
@@ -539,9 +503,5 @@
     }
   });
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
+  init();
 })();
