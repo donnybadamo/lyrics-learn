@@ -3,7 +3,7 @@
   "name": "Lyrics Learn",
   "version": "1.0.0",
   "description": "Learn languages through music - inline translations, word definitions, and vocabulary saving. Works with Spotify.",
-  "permissions": ["storage", "tabs"],
+  "permissions": ["storage"],
   "host_permissions": [
     "https://open.spotify.com/*",
     "https://api.mymemory.translated.net/*",
