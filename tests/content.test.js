@@ -119,6 +119,13 @@ describe('translating lines', () => {
     expect(page.texts('.lls-word')).toEqual(['Hola', 'mi', 'amor', 'Qué', 'rico']);
   });
 
+  test('asks once for a line that repeats', async () => {
+    const page = loadPage({ html: panel(line('Coro la la'), line('Hola mi amor'), line('Coro la la')) });
+    await wait(500);
+    expect(page.translations()).toEqual(['Coro la la[es>en]', 'Hola mi amor[es>en]', 'Coro la la[es>en]']);
+    expect(page.requests).toHaveLength(2);
+  });
+
   test.each(['Привет мой друг', 'मेरा दिल', '사랑해요', 'Despacito'])('translates the lyric line %s', async (text) => {
     const page = loadPage({ html: panel(line(text)) });
     await wait(500);
@@ -225,12 +232,28 @@ describe('Spotify changing the page', () => {
     const main = page.document.querySelector('main');
     page.add('<div>Hola mi amor</div>', main);
     await wait(4000);
+    expect(page.translations()).toEqual([]);
+    await wait(4000);
     expect(page.translations()).toEqual(['Hola mi amor[es>en]']);
 
     page.navigate('/album');
     page.add('<div>Dame un beso</div>', main);
     await wait(4000);
     expect(jest.getTimerCount()).toBe(0);
+  });
+
+  test('does not translate the old page while the lyrics load, or other text once lines were seen', async () => {
+    const page = loadPage({ html: '<main><div>Made for you</div></main>' });
+    await wait(10000);
+    page.navigate('/lyrics');
+    const main = page.document.querySelector('main');
+    page.add('<div>Good evening</div>', main);
+    await wait(3500);
+    main.innerHTML = line('Hola mi amor');
+    await wait(3500);
+    main.innerHTML = '<div>No lyrics here</div>';
+    await wait(10000);
+    expect(page.requests.map((r) => r.searchParams.get('q'))).toEqual(['Hola mi amor']);
   });
 
   test('scrolls to the active line only when it changes', async () => {
@@ -273,6 +296,18 @@ describe('settings changes', () => {
     page.set({ lls_from_lang: 'pt' });
     await wait(3000);
     expect(page.translations()).toEqual(['Hola mi amor[pt>fr]']);
+  });
+
+  test('language changes and turning off reach lines whose classes Spotify rewrote', async () => {
+    const page = loadPage({ html: panel(line('Hola mi amor'), line('Qué rico')) });
+    await wait(5000);
+    page.document.querySelector('.line').className = 'line active';
+    page.set({ lls_to_lang: 'fr' });
+    await wait(3000);
+    expect(page.translations()).toEqual(['Hola mi amor[es>fr]', 'Qué rico[es>fr]']);
+    page.document.querySelector('.line').className = 'line';
+    page.set({ lls_enabled: false });
+    expect(page.translations()).toEqual([]);
   });
 
   test('changing a language while off adds nothing', async () => {

@@ -24,6 +24,8 @@
   const CACHE_MAX_ENTRIES = 2000;
 
   const LYRICS_LINE_SELECTOR = "div[data-testid='lyrics-line']";
+  // Not the class: Spotify rewrites a line's classes when it becomes active.
+  const ENHANCED_SELECTOR = '[data-lls-enhanced="true"]';
 
   let fromLang = 'es';
   let toLang = 'en';
@@ -110,12 +112,23 @@
     return null;
   }
 
+  // Repeated lines (a chorus) share one request.
+  const pendingTranslations = new Map();
+
   async function translate(text, from, to) {
     from = from ?? fromLang;
     to = to ?? toLang;
     const cached = getCachedTranslation(text, from, to);
     if (cached) return cached;
 
+    const key = getTranslationCacheKey(from, to, text);
+    if (!pendingTranslations.has(key)) {
+      pendingTranslations.set(key, requestTranslation(text, from, to).finally(() => pendingTranslations.delete(key)));
+    }
+    return pendingTranslations.get(key);
+  }
+
+  async function requestTranslation(text, from, to) {
     let translated = null;
     for (const provider of [translateWithMyMemory, translateWithGoogle]) {
       try {
@@ -244,7 +257,7 @@
     const text = (el.textContent || '').trim();
     if (!looksLikeLyrics(text) || looksLikeLabel(text)) return false;
     if (el.querySelector('.lls-translation')) return false;
-    const enhancedAncestor = el.closest('.lls-enhanced');
+    const enhancedAncestor = el.closest(ENHANCED_SELECTOR);
     if (enhancedAncestor && enhancedAncestor !== el) return false;
     return true;
   }
@@ -326,7 +339,7 @@
   }
 
   function removeTranslations() {
-    document.querySelectorAll('.lls-enhanced').forEach((lineEl) => {
+    document.querySelectorAll(ENHANCED_SELECTOR).forEach((lineEl) => {
       lineEl.querySelectorAll('.lls-translation').forEach((el) => el.remove());
       lineEl.textContent = lineEl.textContent;
       lineEl.classList.remove('lls-lyric-line', 'lls-enhanced');
@@ -349,6 +362,10 @@
   function onLyricsPage() {
     return /\/lyrics/.test(window.location.pathname);
   }
+
+  let lyricsLinesSeen = false;
+  let guessLinesAfter = 0;
+  const LYRICS_LOAD_MS = 5000;
 
   function findAndEnhanceLyrics() {
     if (!enabled) return;
@@ -387,18 +404,20 @@
     const sentenceLines = container.querySelectorAll('.npv-lyrics__sentences > *, [class*="lyrics__sentence"]');
     let lineElements = [];
     if (lyricsLineEls.length > 0) {
+      lyricsLinesSeen = true;
       lineElements = Array.from(lyricsLineEls).filter(isVisible);
     }
     if (lineElements.length === 0 && sentenceLines.length > 0) {
       lineElements = Array.from(sentenceLines).filter(isVisible);
     }
-    if (lineElements.length === 0) {
+    // Guessing from page text can pick up menus, so skip it if Spotify marks its lines or may still be loading them.
+    if (lineElements.length === 0 && !lyricsLinesSeen && Date.now() >= guessLinesAfter) {
       const walker = document.createTreeWalker(
       container,
       NodeFilter.SHOW_ELEMENT,
       {
         acceptNode: (node) => {
-          if (node.classList?.contains('lls-enhanced') && node.querySelector('.lls-translation')) return NodeFilter.FILTER_REJECT;
+          if (node.matches(ENHANCED_SELECTOR) && node.querySelector('.lls-translation')) return NodeFilter.FILTER_REJECT;
           if (!isLikelyLyricLine(node)) return NodeFilter.FILTER_SKIP;
           if (node.children.length > 0 && !node.querySelector('.lls-word')) return NodeFilter.FILTER_SKIP;
           if (node.closest('[data-testid="now-playing-bar"]')) return NodeFilter.FILTER_SKIP;
@@ -475,7 +494,7 @@
   }
 
   const observer = new MutationObserver((mutations) => {
-    updateLyricsRecheck();
+    if (updateLyricsRecheck()) guessLinesAfter = Date.now() + LYRICS_LOAD_MS;
     for (const m of mutations) {
       if (m.removedNodes.length && hasEnhancedNodes(m.removedNodes)) {
         clearTimeout(window.llsCheckTimeout);
@@ -493,8 +512,9 @@
   let lyricsRecheckInterval = null;
 
   // Spotify navigates without a page load, and its history calls are not visible to a content script.
+  // Returns true when the lyrics page was just opened.
   function updateLyricsRecheck() {
-    if (onLyricsPage() === (lyricsRecheckInterval !== null)) return;
+    if (onLyricsPage() === (lyricsRecheckInterval !== null)) return false;
     if (lyricsRecheckInterval) {
       clearInterval(lyricsRecheckInterval);
       lyricsRecheckInterval = null;
@@ -502,6 +522,7 @@
       scheduleEnhance(600);
       lyricsRecheckInterval = setInterval(() => scheduleEnhance(), 3000);
     }
+    return lyricsRecheckInterval !== null;
   }
 
   function init() {
