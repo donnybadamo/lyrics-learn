@@ -7,12 +7,21 @@
 (function () {
   'use strict';
 
+  const {
+    looksLikeLyrics,
+    normalizeWord,
+    isTranslationCacheValid,
+    getTranslationCacheKey,
+    pruneTranslationCache,
+  } = window.LLSlib;
+
   const TRANSLATION_CACHE_KEY = 'lls_translation_cache';
   const VOCAB_KEY = 'lls_saved_vocab';
   const FROM_LANG_KEY = 'lls_from_lang';
   const TO_LANG_KEY = 'lls_to_lang';
   const ENABLED_KEY = 'lls_enabled';
   const CACHE_MAX_AGE = 24 * 60 * 60 * 1000; // 24 hours
+  const CACHE_MAX_ENTRIES = 2000;
 
   const LYRICS_LINE_SELECTOR = "div[data-testid='lyrics-line']";
 
@@ -32,7 +41,7 @@
 
   chrome.storage.local.get([VOCAB_KEY, TRANSLATION_CACHE_KEY, FROM_LANG_KEY, TO_LANG_KEY, ENABLED_KEY], (result) => {
     if (result[VOCAB_KEY]) savedVocab = normalizeVocab(result[VOCAB_KEY]);
-    if (result[TRANSLATION_CACHE_KEY]) translationCache = result[TRANSLATION_CACHE_KEY];
+    if (result[TRANSLATION_CACHE_KEY]) translationCache = pruneTranslationCache(result[TRANSLATION_CACHE_KEY], CACHE_MAX_AGE, CACHE_MAX_ENTRIES);
     if (result[FROM_LANG_KEY]) fromLang = result[FROM_LANG_KEY];
     if (result[TO_LANG_KEY]) toLang = result[TO_LANG_KEY];
     if (result[ENABLED_KEY] !== undefined) enabled = result[ENABLED_KEY];
@@ -43,7 +52,11 @@
       if (changes[VOCAB_KEY]) savedVocab = normalizeVocab(changes[VOCAB_KEY].newValue || []);
       if (changes[FROM_LANG_KEY]) fromLang = changes[FROM_LANG_KEY].newValue || 'es';
       if (changes[TO_LANG_KEY]) toLang = changes[TO_LANG_KEY].newValue || 'en';
-      if (changes[ENABLED_KEY] !== undefined) enabled = changes[ENABLED_KEY].newValue;
+      if (changes[FROM_LANG_KEY] || changes[TO_LANG_KEY]) {
+        removeTranslations();
+        if (enabled) scheduleEnhance();
+      }
+      if (changes[ENABLED_KEY] !== undefined) setEnabled(changes[ENABLED_KEY].newValue !== false);
     }
   });
 
@@ -63,16 +76,13 @@
   function getCachedTranslation(text, from, to) {
     from = from ?? fromLang;
     to = to ?? toLang;
-    const key = `${from}|${to}|${text}`;
-    if (translationCache[key] && Date.now() - translationCache[key].time < CACHE_MAX_AGE) {
-      return translationCache[key].text;
-    }
-    return null;
+    const cached = translationCache[getTranslationCacheKey(from, to, text)];
+    return isTranslationCacheValid(cached, CACHE_MAX_AGE) ? cached.text : null;
   }
 
   function setCachedTranslation(text, from, to, translated) {
-    const key = `${from}|${to}|${text}`;
-    translationCache[key] = { text: translated, time: Date.now() };
+    translationCache[getTranslationCacheKey(from, to, text)] = { text: translated, time: Date.now() };
+    translationCache = pruneTranslationCache(translationCache, CACHE_MAX_AGE, CACHE_MAX_ENTRIES);
     chrome.storage.local.set({ [TRANSLATION_CACHE_KEY]: translationCache });
   }
 
@@ -106,8 +116,15 @@
     const cached = getCachedTranslation(text, from, to);
     if (cached) return cached;
 
-    let translated = await translateWithMyMemory(text, from, to);
-    if (!translated) translated = await translateWithGoogle(text, from, to);
+    let translated = null;
+    for (const provider of [translateWithMyMemory, translateWithGoogle]) {
+      try {
+        translated = await provider(text, from, to);
+      } catch (e) {
+        console.warn('[Lyrics Learn Spanish] Translation failed:', e);
+      }
+      if (translated) break;
+    }
 
     if (translated) setCachedTranslation(text, from, to, translated);
     return translated;
@@ -162,7 +179,7 @@
     if (translation) content += `<div class="lls-translation-text">→ ${escapeHtml(translation)}</div>`;
     if (definition) content += `<div class="lls-definition-label">Formal</div><div class="lls-definition-text">${escapeHtml(definition)}</div>`;
     if (colloquial) content += `<div class="lls-definition-label">Slang / colloquial</div><div class="lls-definition-text lls-colloquial">${escapeHtml(colloquial)}</div>`;
-    if (!translation && !definition && !colloquial) content += `<div class="lls-loading">Loading...</div>`;
+    if (!translation && !definition && !colloquial) content += `<div class="lls-no-result">No definition found</div>`;
 
     const saveBtn = document.createElement('button');
     saveBtn.className = 'lls-save-btn' + (isSaved(word) ? ' lls-saved' : '');
@@ -209,7 +226,7 @@
         element.appendChild(document.createTextNode(part));
       } else {
         const span = document.createElement('span');
-        span.className = 'lls-word' + (isSaved(part.toLowerCase()) ? ' lls-saved' : '');
+        span.className = 'lls-word' + (isSaved(normalizeWord(part)) ? ' lls-saved' : '');
         span.textContent = part;
         span.dataset.word = part;
         element.appendChild(span);
@@ -218,21 +235,14 @@
     return element;
   }
 
-  const looksLikeLyrics =
-    (window.LLSlib && window.LLSlib.looksLikeLyrics) ||
-    function (text) {
-      if (!text || text.length > 200) return false;
-      const t = text.trim();
-      if (!t || t.length < 2) return false;
-      if (/^[A-Za-z0-9+/=]+$/.test(t)) return false;
-      if (/^[0-9a-fA-F]+$/.test(t) && t.length > 8) return false;
-      if (t.startsWith('{') || t.startsWith('[') || t.includes('"')) return false;
-      return /[a-zA-ZáéíóúñüÁÉÍÓÚÑÜ]/.test(t) && (t.split(/\s+/).filter(Boolean).length >= 1 || t.length <= 30);
-    };
+  // Outside known lyric elements, a lone word is more likely a UI label than a lyric.
+  function looksLikeLabel(text) {
+    return !/\s/.test(text) && (/^[A-Za-z0-9+/=]+$/.test(text) || !/[a-záéíóúñü]/i.test(text));
+  }
 
   function isLikelyLyricLine(el) {
     const text = (el.textContent || '').trim();
-    if (!looksLikeLyrics(text)) return false;
+    if (!looksLikeLyrics(text) || looksLikeLabel(text)) return false;
     if (el.querySelector('.lls-translation')) return false;
     const enhancedAncestor = el.closest('.lls-enhanced');
     if (enhancedAncestor && enhancedAncestor !== el) return false;
@@ -251,9 +261,13 @@
     );
   }
 
+  let lastFocusedLyric = null;
+
   function focusActiveLyric() {
     const focused = getFocusedLyric();
-    if (focused) focused.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+    if (!focused || focused === lastFocusedLyric) return;
+    lastFocusedLyric = focused;
+    focused.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
   }
 
   function enhanceLyricLine(lineEl) {
@@ -289,12 +303,17 @@
     lineEl.querySelectorAll('.lls-word').forEach((wordSpan) => {
       wordSpan.addEventListener('click', async (e) => {
         e.stopPropagation();
-        const word = (wordSpan.dataset.word || '').replace(/[^\wáéíóúñü]/gi, '');
+        const word = normalizeWord(wordSpan.dataset.word || '');
         if (!word) return;
 
         const rect = wordSpan.getBoundingClientRect();
-        const translationResult = await translate(word);
-        const lookupWord = translationResult || word;
+        const to = toLang;
+        const needsEnglish = to !== 'en' && fromLang !== 'en';
+        const [translationResult, english] = await Promise.all([
+          translate(word),
+          needsEnglish ? translate(word, fromLang, 'en') : null,
+        ]);
+        const lookupWord = english || (to === 'en' && translationResult) || word;
         const [definition, colloquialEn, colloquialOrig] = await Promise.all([
           getDefinition(lookupWord),
           getColloquialDefinition(lookupWord),
@@ -306,41 +325,47 @@
     });
   }
 
+  function removeTranslations() {
+    document.querySelectorAll('.lls-enhanced').forEach((lineEl) => {
+      lineEl.querySelectorAll('.lls-translation').forEach((el) => el.remove());
+      lineEl.textContent = lineEl.textContent;
+      lineEl.classList.remove('lls-lyric-line', 'lls-enhanced');
+      delete lineEl.dataset.llsEnhanced;
+    });
+  }
+
+  function setEnabled(value) {
+    enabled = value;
+    if (enabled) scheduleEnhance();
+    else removeTranslations();
+  }
+
   function escapeHtml(s) {
     const div = document.createElement('div');
     div.textContent = s;
     return div.innerHTML;
   }
 
+  function onLyricsPage() {
+    return /\/lyrics/.test(window.location.pathname);
+  }
+
   function findAndEnhanceLyrics() {
     if (!enabled) return;
-    const isLyricsPage = /\/lyrics/.test(window.location.pathname);
+    const isLyricsPage = onLyricsPage();
 
-    const containerSelectors = isLyricsPage
-      ? [
-          'main',
-          '[role="main"]',
-          '.npv-lyrics',
-          '.npv-lyrics__content',
-          '[data-testid="lyrics-root"]',
-          '[data-testid="fullscreen-lyric"]',
-          '[class*="Lyrics__Container"]',
-          '[class*="lyrics-container"]',
-          '[class*="lyrics"]',
-          '[class*="Lyrics"]',
-          '[class*="lyric"]',
-        ]
-      : [
-          '.npv-lyrics',
-          '.npv-lyrics__content',
-          '[data-testid="lyrics-root"]',
-          '[data-testid="fullscreen-lyric"]',
-          '[class*="Lyrics__Container"]',
-          '[class*="lyrics-container"]',
-          '[class*="lyrics"]',
-          '[class*="Lyrics"]',
-          '[class*="lyric"]',
-        ];
+    const lyricsSelectors = [
+      '.npv-lyrics',
+      '.npv-lyrics__content',
+      '[data-testid="lyrics-root"]',
+      '[data-testid="fullscreen-lyric"]',
+      '[class*="Lyrics__Container"]',
+      '[class*="lyrics-container"]',
+      '[class*="lyrics"]',
+      '[class*="Lyrics"]',
+      '[class*="lyric"]',
+    ];
+    const containerSelectors = isLyricsPage ? ['main', '[role="main"]', ...lyricsSelectors] : lyricsSelectors;
 
     let container = null;
     for (const sel of containerSelectors) {
@@ -391,9 +416,8 @@
     chrome.storage.local.get([FROM_LANG_KEY, TO_LANG_KEY, ENABLED_KEY], (r) => {
       fromLang = r[FROM_LANG_KEY] || 'es';
       toLang = r[TO_LANG_KEY] || 'en';
-      if (r[ENABLED_KEY] === false) return;
-      const toEnhance = lineElements.filter((el) => looksLikeLyrics((el.textContent || '').trim()));
-      toEnhance.forEach(enhanceLyricLine);
+      if (!enabled || r[ENABLED_KEY] === false) return;
+      lineElements.forEach(enhanceLyricLine);
       focusActiveLyric();
     });
   }
@@ -427,26 +451,31 @@
   }
 
   let lastEnhanceTime = 0;
+  let enhanceTimer = null;
   const ENHANCE_COOLDOWN_MS = 2500;
 
   function scheduleEnhance(delay = 0) {
-    const run = () => {
-      if (Date.now() - lastEnhanceTime < ENHANCE_COOLDOWN_MS) return;
+    if (delay) {
+      setTimeout(() => scheduleEnhance(), delay);
+      return;
+    }
+    if (enhanceTimer) return;
+    const wait = Math.max(0, lastEnhanceTime + ENHANCE_COOLDOWN_MS - Date.now());
+    enhanceTimer = setTimeout(() => {
+      enhanceTimer = null;
       lastEnhanceTime = Date.now();
-      const doEnhance = () => {
+      requestAnimationFrame(() => {
         if (typeof requestIdleCallback !== 'undefined') {
           requestIdleCallback(findAndEnhanceLyrics, { timeout: 150 });
         } else {
           requestAnimationFrame(findAndEnhanceLyrics);
         }
-      };
-      requestAnimationFrame(doEnhance);
-    };
-    if (delay) setTimeout(run, delay);
-    else run();
+      });
+    }, wait);
   }
 
   const observer = new MutationObserver((mutations) => {
+    updateLyricsRecheck();
     for (const m of mutations) {
       if (m.removedNodes.length && hasEnhancedNodes(m.removedNodes)) {
         clearTimeout(window.llsCheckTimeout);
@@ -463,44 +492,28 @@
 
   let lyricsRecheckInterval = null;
 
+  // Spotify navigates without a page load, and its history calls are not visible to a content script.
+  function updateLyricsRecheck() {
+    if (onLyricsPage() === (lyricsRecheckInterval !== null)) return;
+    if (lyricsRecheckInterval) {
+      clearInterval(lyricsRecheckInterval);
+      lyricsRecheckInterval = null;
+    } else {
+      scheduleEnhance(600);
+      lyricsRecheckInterval = setInterval(() => scheduleEnhance(), 3000);
+    }
+  }
+
   function init() {
     observer.observe(document.body, { childList: true, subtree: true });
     scheduleEnhance();
     scheduleEnhance(1200);
     scheduleEnhance(3500);
-    if (/\/lyrics/.test(window.location.pathname)) {
-      scheduleEnhance(6000);
-      lyricsRecheckInterval = setInterval(() => scheduleEnhance(), 3000);
-    }
-  }
-
-  if (typeof window !== 'undefined') {
-    const origPushState = history.pushState;
-    const origReplaceState = history.replaceState;
-    const onNav = () => {
-      if (/\/lyrics/.test(window.location.pathname)) {
-        scheduleEnhance(600);
-        if (!lyricsRecheckInterval) lyricsRecheckInterval = setInterval(() => scheduleEnhance(), 3000);
-      } else if (lyricsRecheckInterval) {
-        clearInterval(lyricsRecheckInterval);
-        lyricsRecheckInterval = null;
-      }
-    };
-    history.pushState = function (...args) {
-      origPushState.apply(this, args);
-      onNav();
-    };
-    history.replaceState = function (...args) {
-      origReplaceState.apply(this, args);
-      onNav();
-    };
+    updateLyricsRecheck();
   }
 
   chrome.runtime.onMessage.addListener((msg) => {
-    if (msg.llsEnabled !== undefined) {
-      enabled = msg.llsEnabled;
-      if (enabled) scheduleEnhance();
-    }
+    if (msg.llsEnabled !== undefined) setEnabled(msg.llsEnabled);
   });
 
   init();

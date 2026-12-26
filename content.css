@@ -99,7 +99,7 @@
   cursor: default;
 }
 
-.lls-definition-popup .lls-loading {
+.lls-definition-popup .lls-no-result {
   color: #b3b3b3;
   font-style: italic;
 }
