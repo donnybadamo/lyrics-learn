@@ -4,16 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lyrics Learn</title>
+  <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <div class="container-fluid px-3 py-3">
+  <div class="container-fluid py-3">
     <header class="d-flex align-items-center justify-content-between mb-3">
-      <h1 class="mb-0">Lyrics Learn</h1>
+      <h1>Lyrics Learn</h1>
       <span class="badge">Spotify</span>
     </header>
 
-    <section class="card card-toggle mb-3">
+    <section class="card card-toggle">
       <div class="toggle-row">
         <div class="toggle-label">
           <span class="toggle-title">Enable translations</span>
@@ -26,17 +27,17 @@
       </div>
     </section>
 
-    <section class="card mb-3">
+    <section class="card">
       <h2 class="card-title">Translate</h2>
       <div class="row g-2">
         <div class="col-6">
-          <label class="form-label">Lyrics in</label>
+          <label class="form-label" id="from-lang-label">Lyrics in</label>
           <div id="from-lang-dropdown" class="custom-select">
-            <button type="button" class="custom-select-trigger" aria-haspopup="listbox" aria-expanded="false">
-              <span class="custom-select-value">Spanish</span>
+            <button type="button" class="custom-select-trigger" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="from-lang-label from-lang-value">
+              <span id="from-lang-value" class="custom-select-value">Spanish</span>
               <span class="custom-select-arrow">▼</span>
             </button>
-            <div class="custom-select-menu" role="listbox" hidden>
+            <div class="custom-select-menu" role="listbox" tabindex="-1" aria-labelledby="from-lang-label" hidden>
               <div class="custom-select-group"><button type="button" data-value="auto">Auto-detect</button></div>
               <div class="custom-select-group">
                 <div class="custom-select-group-label">European</div>
@@ -70,13 +71,13 @@
           </div>
         </div>
         <div class="col-6">
-          <label class="form-label">Translate to</label>
+          <label class="form-label" id="to-lang-label">Translate to</label>
           <div id="to-lang-dropdown" class="custom-select">
-            <button type="button" class="custom-select-trigger" aria-haspopup="listbox" aria-expanded="false">
-              <span class="custom-select-value">English</span>
+            <button type="button" class="custom-select-trigger" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="to-lang-label to-lang-value">
+              <span id="to-lang-value" class="custom-select-value">English</span>
               <span class="custom-select-arrow">▼</span>
             </button>
-            <div class="custom-select-menu" role="listbox" hidden>
+            <div class="custom-select-menu" role="listbox" tabindex="-1" aria-labelledby="to-lang-label" hidden>
               <button type="button" data-value="en">English</button>
               <div class="custom-select-group">
                 <div class="custom-select-group-label">European</div>
@@ -105,7 +106,7 @@
       <p class="form-hint">Reload Spotify after changing languages</p>
     </section>
 
-    <section class="card mb-3">
+    <section class="card">
       <div class="card-header">
         <h2 class="card-title">Saved vocabulary</h2>
         <div class="card-actions">

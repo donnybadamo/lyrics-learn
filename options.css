@@ -1,14 +1,6 @@
 * { box-sizing: border-box; }
 
 :root {
-  --bg-dark: #0d0d0d;
-  --bg-card: #181818;
-  --bg-hover: #252525;
-  --border: #2a2a2a;
-  --text: #ffffff;
-  --text-muted: #a0a0a0;
-  --text-dim: #6b6b6b;
-  --accent: #1db954;
   --accent-dim: rgba(29, 185, 84, 0.15);
   --radius: 10px;
   --radius-sm: 8px;
@@ -72,7 +64,7 @@ body {
   gap: 24px;
 }
 
-.card-header-row h2 {
+.card .card-header-row h2 {
   margin: 0 0 4px;
 }
 
@@ -129,7 +121,7 @@ body {
   border-color: var(--accent);
 }
 
-.hint, .info {
+.hint {
   margin: 16px 0 0;
   font-size: 12px;
   color: var(--text-dim);
@@ -210,7 +202,6 @@ body {
   font-size: 13px;
   font-weight: 500;
   margin-top: 20px;
-  transition: opacity 0.2s;
 }
 
 .status.saved {

@@ -1,12 +1,5 @@
 :root {
-  --bg-dark: #0d0d0d;
-  --bg-card: #181818;
   --bg-hover: #252525;
-  --border: #2a2a2a;
-  --text: #ffffff;
-  --text-muted: #a0a0a0;
-  --text-dim: #6b6b6b;
-  --accent: #1db954;
   --accent-dim: rgba(29, 185, 84, 0.2);
   --danger: #e91429;
   --radius: 8px;
@@ -36,9 +29,7 @@ body {
   margin-left: auto;
 }
 
-.px-3 { padding-left: 12px; padding-right: 12px; }
 .py-3 { padding-top: 12px; padding-bottom: 12px; }
-.mb-0 { margin-bottom: 0; }
 .mb-3 { margin-bottom: 16px; }
 
 .d-flex { display: flex; }
@@ -63,15 +54,6 @@ body {
 .col-6 {
   flex: 0 0 auto;
   width: 50%;
-}
-
-.col-12 {
-  flex: 0 0 auto;
-  width: 100%;
-}
-
-@media (max-width: 280px) {
-  .col-6 { width: 100%; }
 }
 
 header h1 {
@@ -159,7 +141,8 @@ header h1 {
   text-align: left;
 }
 
-.custom-select-menu button:hover {
+.custom-select-menu button:hover,
+.custom-select-menu button:focus-visible {
   background: var(--bg-hover);
 }
 
@@ -193,14 +176,6 @@ header h1 {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.btn-export {
-  color: var(--accent);
-}
-
-.btn-export:hover {
-  color: #1ed760;
 }
 
 .card-header .card-title {
@@ -301,10 +276,6 @@ header h1 {
   margin-bottom: 0;
 }
 
-.card .row .col-6:last-child {
-  margin-bottom: 0;
-}
-
 .card-title {
   margin: 0 0 10px;
   font-size: 12px;
@@ -379,6 +350,14 @@ header h1 {
 }
 
 .btn-text:hover { color: var(--text); }
+
+.btn-text.btn-export {
+  color: var(--accent);
+}
+
+.btn-text.btn-export:hover {
+  color: #1ed760;
+}
 
 .footer {
   margin-top: 16px;
